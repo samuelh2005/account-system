@@ -18,17 +18,23 @@ export function SecurityPanel() {
   const [password, setPassword] = useState("");
   const [setup, setSetup] = useState<{ totpURI: string; backupCodes: string[] } | null>(null);
   const [code, setCode] = useState("");
-  const [linked, setLinked] = useState<string[]>([]);
+  const [linked, setLinked] = useState<{ id: string; providerId: string }[]>([]);
 
   const loadAccounts = useCallback(async () => {
     const { data } = await authClient.listAccounts();
-    setLinked((data ?? []).map((a) => a.providerId));
+    setLinked((data ?? []).map((a) => ({ id: a.id, providerId: a.providerId })));
   }, []);
   useEffect(() => { loadAccounts(); }, [loadAccounts]);
 
   async function startSetup() {
-    const { data, error } = await authClient.twoFactor.enable({ password });
+    const { data, error } = await authClient.twoFactor.enable({ password, method: "totp" });
     if (error || !data) return toast.error(error?.message ?? "Could not start setup");
+    if (data.method === "otp") {
+      toast.success("Two-factor authentication enabled");
+      setPassword("");
+      refetch();
+      return;
+    }
     setSetup(data);
     setPassword("");
   }
@@ -46,8 +52,8 @@ export function SecurityPanel() {
     setPassword(""); refetch();
   }
 
-  async function unlink(providerId: string) {
-    const { error } = await authClient.unlinkAccount({ providerId });
+  async function unlink(accountId: string) {
+    const { error } = await authClient.unlinkAccount({ accountId });
     if (error) return toast.error(error.message ?? "Could not disconnect");
     loadAccounts();
   }
@@ -96,8 +102,11 @@ export function SecurityPanel() {
           {PROVIDERS.map((p) => (
             <div key={p} className="flex items-center justify-between">
               <span className="capitalize">{p}</span>
-              {linked.includes(p)
-                ? <Button variant="outline" onClick={() => unlink(p)}>Disconnect</Button>
+              {linked.some((account) => account.providerId === p)
+                ? <Button variant="outline" onClick={() => {
+                    const account = linked.find((entry) => entry.providerId === p);
+                    if (account) unlink(account.id);
+                  }}>Disconnect</Button>
                 : <Button onClick={() => authClient.linkSocial({ provider: p, callbackURL: "/dashboard/security" })}>Connect</Button>}
             </div>
           ))}

@@ -27,7 +27,7 @@ export async function syncDiscordRoles(userId: string): Promise<SyncResult> {
   try {
     if (!APP_ID) return "failed";
     const { rows } = await pool.query(
-      `select u.role, u.name from "user" u
+      `select u.role, u.name, a.id as account_id from "user" u
          join account a on a."userId" = u.id and a."providerId" = 'discord'
         where u.id = $1`,
       [userId],
@@ -36,7 +36,7 @@ export async function syncDiscordRoles(userId: string): Promise<SyncResult> {
 
     const { auth } = await import("./auth"); // lazy: avoids circular import
     const { accessToken } = await auth.api.getAccessToken({
-      body: { providerId: "discord", userId },
+      body: { accountId: String(rows[0].account_id), userId },
     });
 
     const roles = String(rows[0].role ?? "").split(",").map((r) => r.trim());
