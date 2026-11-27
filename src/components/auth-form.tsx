@@ -1,0 +1,79 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { toast } from "sonner";
+import { authClient } from "@/lib/auth-client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+
+export function AuthForm({ mode }: { mode: "login" | "register" }) {
+  const [loading, setLoading] = useState(false);
+  const isLogin = mode === "login";
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const email = String(f.get("email"));
+    const password = String(f.get("password"));
+    setLoading(true);
+    const { error } = isLogin
+      ? await authClient.signIn.email({ email, password, callbackURL: "/dashboard" })
+      : await authClient.signUp.email({ email, password, name: String(f.get("name")), callbackURL: "/dashboard" });
+    setLoading(false);
+    if (error) return toast.error(error.message ?? "Something went wrong");
+    // Success: callbackURL redirects to /dashboard, or the twoFactor client plugin
+    // redirects to /two-factor when the account has MFA enabled.
+  }
+
+  const social = (provider: "github" | "discord") =>
+    authClient.signIn.social({ provider, callbackURL: "/dashboard" });
+
+  return (
+    <main className="grid min-h-screen place-items-center p-4">
+      <Card className="w-full max-w-sm">
+        <CardHeader>
+          <CardTitle>{isLogin ? "Sign in" : "Create an account"}</CardTitle>
+          <CardDescription>
+            {isLogin ? "Use your email or a connected account." : "Register with email, GitHub or Discord."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <form onSubmit={onSubmit} className="space-y-3">
+            {!isLogin && (
+              <div className="space-y-1.5">
+                <Label htmlFor="name">Name</Label>
+                <Input id="name" name="name" required autoComplete="name" />
+              </div>
+            )}
+            <div className="space-y-1.5">
+              <Label htmlFor="email">Email</Label>
+              <Input id="email" name="email" type="email" required autoComplete="email" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="password">Password</Label>
+              <Input id="password" name="password" type="password" required minLength={10}
+                autoComplete={isLogin ? "current-password" : "new-password"} />
+            </div>
+            <Button type="submit" className="w-full" disabled={loading}>
+              {isLogin ? "Sign in" : "Create account"}
+            </Button>
+          </form>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" onClick={() => social("github")}>GitHub</Button>
+            <Button variant="outline" onClick={() => social("discord")}>Discord</Button>
+          </div>
+        </CardContent>
+        <CardFooter className="text-sm text-muted-foreground">
+          {isLogin ? (
+            <>No account?&nbsp;<Link className="underline" href="/register">Register</Link></>
+          ) : (
+            <>Already registered?&nbsp;<Link className="underline" href="/login">Sign in</Link></>
+          )}
+        </CardFooter>
+      </Card>
+    </main>
+  );
+}
