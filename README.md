@@ -6,12 +6,12 @@ and Discord Linked Roles sync.
 ## Local setup
 ```bash
 npm install
-npx shadcn@latest init            # accept defaults (writes globals.css, lib/utils.ts)
-npx shadcn@latest add button card input label badge table select sonner
 cp .env.example .env              # fill in values
 docker run -d -p 5432:5432 -e POSTGRES_USER=app -e POSTGRES_PASSWORD=app -e POSTGRES_DB=app postgres:17-alpine
 npm run dev
 ```
+The shadcn theme and UI components are included in the repository; do not run `shadcn init`,
+which would replace the app's theme stylesheet.
 Tables are created automatically on startup (`src/instrumentation.ts`).
 
 ## OAuth apps

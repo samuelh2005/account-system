@@ -19,21 +19,22 @@ export function AuthForm({ mode, callbackURL = "/dashboard" }: { mode: "login" |
     const email = String(f.get("email"));
     const password = String(f.get("password"));
     setLoading(true);
-    const { error } = isLogin
+    const { data, error } = isLogin
       ? await authClient.signIn.email({ email, password, callbackURL })
       : await authClient.signUp.email({ email, password, name: String(f.get("name")), callbackURL });
     setLoading(false);
     if (error) return toast.error(error.message ?? "Something went wrong");
-    // Success: callbackURL redirects to /dashboard, or the twoFactor client plugin
-    // redirects to /two-factor when the account has MFA enabled.
+    if (isLogin && data && "twoFactorRedirect" in data && data.twoFactorRedirect) return;
+    window.location.assign(callbackURL);
   }
 
   const social = (provider: "github" | "discord") =>
     authClient.signIn.social({ provider, callbackURL });
 
   return (
-    <main className="grid min-h-screen place-items-center p-4">
-      <Card className="w-full max-w-sm">
+    <main className="relative grid min-h-screen place-items-center overflow-hidden bg-muted/40 p-4">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-primary/10 via-transparent to-transparent" />
+      <Card className="relative w-full max-w-sm shadow-lg shadow-foreground/5">
         <CardHeader>
           <CardTitle>{isLogin ? "Sign in" : "Create an account"}</CardTitle>
           <CardDescription>
