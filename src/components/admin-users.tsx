@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 type User = { id: string; name: string; email: string; role?: string | null };
-type UserRole = "user" | "member" | "staff";
+type UserRole = "user" | "member" | "staff" | "admin";
 const PAGE_SIZE = 20;
 
 export function AdminUsers({ currentUserId }: { currentUserId: string }) {
@@ -197,14 +197,14 @@ export function AdminUsers({ currentUserId }: { currentUserId: string }) {
                       ) : user.email}
                     </TableCell>
                     <TableCell>
-                      {user.role === "admin" || user.id === currentUserId ? (
+                      {user.id === currentUserId ? (
                         <Badge variant={user.role === "admin" ? "default" : "secondary"}>{user.role ?? "user"}</Badge>
                       ) : (
                         <Select
                           value={user.role ?? "user"}
                           disabled={saving}
                           onValueChange={(value) => {
-                            if (value === "user" || value === "member" || value === "staff") {
+                            if (value === "user" || value === "member" || value === "staff" || value === "admin") {
                               setRole(user.id, value);
                             }
                           }}
@@ -216,6 +216,7 @@ export function AdminUsers({ currentUserId }: { currentUserId: string }) {
                             <SelectItem value="user">No role</SelectItem>
                             <SelectItem value="member">Member</SelectItem>
                             <SelectItem value="staff">Staff</SelectItem>
+                            <SelectItem value="admin">Admin</SelectItem>
                           </SelectContent>
                         </Select>
                       )}

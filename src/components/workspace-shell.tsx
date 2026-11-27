@@ -84,22 +84,6 @@ export function WorkspaceShell({
                 <SignOutButton />
               </div>
             </div>
-            <nav aria-label="Admin navigation" className="hidden gap-1 md:flex">
-              {navigation.map(({ label, href, section, icon: Icon }) => (
-                <Link
-                  key={section}
-                  href={href}
-                  aria-current={activeSection === section ? "page" : undefined}
-                  className={cn(
-                    "inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm",
-                    activeSection === section ? "bg-secondary font-medium" : "text-muted-foreground"
-                  )}
-                >
-                  <Icon className="size-4" />
-                  {label}
-                </Link>
-              ))}
-            </nav>
           </div>
           <nav aria-label="Admin navigation" className="flex gap-1 overflow-x-auto px-4 pb-2 md:hidden">
             {navigation.map(({ label, href, section, icon: Icon }) => (

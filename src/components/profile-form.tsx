@@ -12,7 +12,10 @@ import { Label } from "@/components/ui/label";
 export function ProfileForm({ name, email }: { name: string; email: string }) {
   const router = useRouter();
   const [displayName, setDisplayName] = useState(name);
-  const [saving, setSaving] = useState(false);
+  const [newEmail, setNewEmail] = useState(email);
+  const [savingName, setSavingName] = useState(false);
+  const [savingEmail, setSavingEmail] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
 
   async function saveProfile(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -20,7 +23,7 @@ export function ProfileForm({ name, email }: { name: string; email: string }) {
     if (!updatedName) return toast.error("Enter a name.");
     if (updatedName === name) return;
 
-    setSaving(true);
+    setSavingName(true);
     try {
       const { error } = await authClient.updateUser({ name: updatedName });
       if (error) {
@@ -32,7 +35,35 @@ export function ProfileForm({ name, email }: { name: string; email: string }) {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not update your profile.");
     } finally {
-      setSaving(false);
+      setSavingName(false);
+    }
+  }
+
+  async function changeEmail(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const updatedEmail = newEmail.trim().toLowerCase();
+    if (!updatedEmail || updatedEmail === email.toLowerCase()) return;
+
+    setSavingEmail(true);
+    try {
+      const { data, error } = await authClient.changeEmail({
+        newEmail: updatedEmail,
+        callbackURL: "/dashboard",
+      });
+      if (error) {
+        toast.error(error.message ?? "Could not start the email change.");
+        return;
+      }
+      if (data?.status) {
+        setPendingEmail(updatedEmail);
+        toast.success("Follow the verification link to confirm your new email address.");
+      } else {
+        toast.error("Could not start the email change.");
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not start the email change.");
+    } finally {
+      setSavingEmail(false);
     }
   }
 
@@ -40,7 +71,7 @@ export function ProfileForm({ name, email }: { name: string; email: string }) {
     <Card>
       <CardHeader>
         <CardTitle>Personal details</CardTitle>
-        <CardDescription>Update the name shown on your account.</CardDescription>
+        <CardDescription>Update the name and email address associated with your account.</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={saveProfile} className="max-w-xl space-y-5">
@@ -55,13 +86,37 @@ export function ProfileForm({ name, email }: { name: string; email: string }) {
               onChange={(event) => setDisplayName(event.target.value)}
             />
           </div>
+          <Button type="submit" disabled={savingName || displayName.trim() === name}>
+            {savingName ? "Saving…" : "Save name"}
+          </Button>
+        </form>
+
+        <form onSubmit={changeEmail} className="mt-8 max-w-xl space-y-5 border-t pt-6">
           <div className="space-y-2">
             <Label htmlFor="account-email">Email address</Label>
-            <Input id="account-email" value={email} readOnly />
-            <p className="text-sm text-muted-foreground">Contact an administrator if this address needs to change.</p>
+            <Input
+              id="account-email"
+              type="email"
+              autoComplete="email"
+              required
+              value={newEmail}
+              onChange={(event) => setNewEmail(event.target.value)}
+            />
+            <p className="text-sm text-muted-foreground">
+              You’ll need to confirm the change using the verification link sent to your email.
+            </p>
+            {pendingEmail === newEmail.trim().toLowerCase() && (
+              <p role="status" className="text-sm text-muted-foreground">
+                Verification is pending for {pendingEmail}.
+              </p>
+            )}
           </div>
-          <Button type="submit" disabled={saving || displayName.trim() === name}>
-            {saving ? "Saving…" : "Save changes"}
+          <Button
+            type="submit"
+            variant="outline"
+            disabled={savingEmail || newEmail.trim().toLowerCase() === email.toLowerCase() || pendingEmail === newEmail.trim().toLowerCase()}
+          >
+            {savingEmail ? "Sending verification…" : "Change email"}
           </Button>
         </form>
       </CardContent>

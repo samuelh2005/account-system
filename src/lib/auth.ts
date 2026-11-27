@@ -5,6 +5,7 @@ import { admin, twoFactor } from "better-auth/plugins";
 import { pool } from "./db";
 import { ac, roles } from "./permissions";
 import { syncDiscordRoles } from "./discord";
+import { sendVerificationEmailStub } from "./email-stub";
 
 const appName = process.env.NEXT_PUBLIC_APP_NAME ?? "My Service";
 const adminEmails = (process.env.ADMIN_EMAILS ?? "")
@@ -17,6 +18,30 @@ export const auth = betterAuth({
   secret: process.env.BETTER_AUTH_SECRET,
 
   emailAndPassword: { enabled: true, minPasswordLength: 10 },
+
+  emailVerification: {
+    sendOnSignUp: false,
+    sendVerificationEmail: async ({ user, url }) => {
+      await sendVerificationEmailStub({
+        to: user.email,
+        url,
+        purpose: "verify email address",
+      });
+    },
+  },
+
+  user: {
+    changeEmail: {
+      enabled: true,
+      sendChangeEmailConfirmation: async ({ user, url }) => {
+        await sendVerificationEmailStub({
+          to: user.email,
+          url,
+          purpose: "confirm email change",
+        });
+      },
+    },
+  },
 
   socialProviders: {
     github: {
