@@ -10,14 +10,12 @@ const statement = {
 
 export const ac = createAccessControl(statement);
 
-// "user" is the default role: signed in, but NO Member/Staff privileges.
+// "user" is the default Better Auth role; membership is managed separately.
 export const user = ac.newRole({});
-export const member = ac.newRole({ content: ["read"] });
-export const staff = ac.newRole({ content: ["read"], staffArea: ["access"] });
 export const admin = ac.newRole({
   ...adminAc.statements,
   content: ["read"],
   staffArea: ["access"],
 });
 
-export const roles = { user, member, staff, admin };
+export const roles = { user, admin };

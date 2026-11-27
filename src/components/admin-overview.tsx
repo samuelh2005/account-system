@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BriefcaseBusiness, ShieldCheck, UserRoundCheck, Users } from "lucide-react";
+import { ShieldCheck, UserRoundCheck, Users } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { Badge } from "@/components/ui/badge";
@@ -14,25 +14,22 @@ type OverviewData = {
   total: number;
   admins: number;
   members: number;
-  staff: number;
   recentUsers: UserSummary[];
 };
 
-export function AdminOverview() {
+export function AdminOverview({ memberCount }: { memberCount: number }) {
   const [overview, setOverview] = useState<OverviewData | null>(null);
 
   useEffect(() => {
     let active = true;
     async function loadOverview() {
       try {
-        const [all, admins, members, staff] = await Promise.all([
+        const [all, admins] = await Promise.all([
           authClient.admin.listUsers({ query: { limit: 5, sortBy: "createdAt", sortDirection: "desc" } }),
           authClient.admin.listUsers({ query: { limit: 1, filterField: "role", filterValue: "admin" } }),
-          authClient.admin.listUsers({ query: { limit: 1, filterField: "role", filterValue: "member" } }),
-          authClient.admin.listUsers({ query: { limit: 1, filterField: "role", filterValue: "staff" } }),
         ]);
         if (!active) return;
-        const error = all.error ?? admins.error ?? members.error ?? staff.error;
+        const error = all.error ?? admins.error;
         if (error) {
           toast.error(error.message ?? "Could not load admin overview.");
           return;
@@ -40,8 +37,7 @@ export function AdminOverview() {
         setOverview({
           total: all.data?.total ?? 0,
           admins: admins.data?.total ?? 0,
-          members: members.data?.total ?? 0,
-          staff: staff.data?.total ?? 0,
+          members: memberCount,
           recentUsers: all.data?.users ?? [],
         });
       } catch (error) {
@@ -58,7 +54,6 @@ export function AdminOverview() {
     { label: "Total accounts", value: overview?.total, icon: Users },
     { label: "Administrators", value: overview?.admins, icon: ShieldCheck },
     { label: "Members", value: overview?.members, icon: UserRoundCheck },
-    { label: "Staff", value: overview?.staff, icon: BriefcaseBusiness },
   ];
 
   return (

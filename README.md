@@ -1,7 +1,8 @@
 # Auth service (Better Auth + Next.js + shadcn/ui)
 
-Email/password, TOTP MFA, GitHub + Discord, admin-assigned `staff` / `member` roles,
-and Discord Linked Roles sync.
+Email/password, TOTP MFA, GitHub + Discord, Better Auth admin access, separately managed
+membership, and Discord Linked Roles sync. Discord staff status is inferred from Better Auth
+admin access.
 
 Signed-in users manage their profile at `/dashboard` and sign-in methods at
 `/dashboard/security`. Admins use `/admin` for account metrics and `/admin/users`
@@ -30,9 +31,10 @@ Tables are created automatically on startup (`src/instrumentation.ts`).
 ## Discord Linked Roles
 1. Deploy once so the app registers the `is_member` / `is_staff` metadata.
 2. In your Discord server: Server Settings > Roles > create "Member" / "Staff" > Links tab >
-   add requirement: your app > "Member" (or "Staff") **equals** true.
+   add requirement: your app > "Member" (or "Staff") **equals** true. Membership is managed
+   separately in the admin user directory; the Staff requirement follows admin access.
 3. Users must connect Discord (sign in with it, or "Connect" on /dashboard/security).
-   Role changes made by an admin are pushed to Discord immediately.
+   Admin access or membership changes are pushed to Discord immediately.
 
 ## Coolify
 New resource > Docker Compose > point at this repo. Set `ADMIN_EMAILS`, GitHub/Discord keys and

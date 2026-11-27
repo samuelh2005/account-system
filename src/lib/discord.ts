@@ -20,14 +20,14 @@ export async function registerLinkedRoleMetadata() {
   if (!res.ok) console.error("Discord metadata registration failed", res.status, await res.text());
 }
 
-/** Pushes the user's current Staff/Member role to their Discord role connection. */
+/** Pushes the user's membership and admin status to their Discord role connection. */
 export type SyncResult = "synced" | "not_linked" | "failed";
 
 export async function syncDiscordRoles(userId: string): Promise<SyncResult> {
   try {
     if (!APP_ID) return "failed";
     const { rows } = await pool.query(
-      `select u.role, u.name, a.id as account_id from "user" u
+      `select u.role, u."isMember" as is_member, u.name, a.id as account_id from "user" u
          join account a on a."userId" = u.id and a."providerId" = 'discord'
         where u.id = $1`,
       [userId],
@@ -47,8 +47,8 @@ export async function syncDiscordRoles(userId: string): Promise<SyncResult> {
         platform_name: process.env.NEXT_PUBLIC_APP_NAME ?? "My Service",
         platform_username: String(rows[0].name).slice(0, 100),
         metadata: {
-          is_member: roles.includes("member"),
-          is_staff: roles.includes("staff"),
+          is_member: Boolean(rows[0].is_member),
+          is_staff: roles.includes("admin"),
         },
       }),
     });

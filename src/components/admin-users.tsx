@@ -11,8 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-type User = { id: string; name: string; email: string; role?: string | null };
-type UserRole = "user" | "member" | "staff" | "admin";
+type User = { id: string; name: string; email: string; role?: string | null; isMember?: boolean };
+type UserRole = "user" | "admin";
 const PAGE_SIZE = 20;
 
 export function AdminUsers({ currentUserId }: { currentUserId: string }) {
@@ -80,6 +80,28 @@ export function AdminUsers({ currentUserId }: { currentUserId: string }) {
     }
   }
 
+  async function setMembership(userId: string, isMember: boolean) {
+    setSavingId(userId);
+    try {
+      const response = await fetch("/api/admin/membership", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, isMember }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) {
+        toast.error(result.error ?? "Could not change membership.");
+        return;
+      }
+      toast.success("Membership updated.");
+      setReloadKey((key) => key + 1);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not change membership.");
+    } finally {
+      setSavingId(null);
+    }
+  }
+
   async function saveUser(user: User) {
     const name = draft.name.trim();
     const email = draft.email.trim().toLowerCase();
@@ -122,7 +144,7 @@ export function AdminUsers({ currentUserId }: { currentUserId: string }) {
       <CardHeader className="gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <CardTitle>User directory</CardTitle>
-          <CardDescription>Search accounts, update profile details, and assign access levels.</CardDescription>
+          <CardDescription>Search accounts, update profiles, and manage admin access and membership.</CardDescription>
         </div>
         <Badge variant="secondary">{total} accounts</Badge>
       </CardHeader>
@@ -166,7 +188,8 @@ export function AdminUsers({ currentUserId }: { currentUserId: string }) {
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Email</TableHead>
-                <TableHead>Access level</TableHead>
+                <TableHead>Admin access</TableHead>
+                <TableHead>Membership</TableHead>
                 <TableHead><span className="sr-only">Actions</span></TableHead>
               </TableRow>
             </TableHeader>
@@ -198,13 +221,15 @@ export function AdminUsers({ currentUserId }: { currentUserId: string }) {
                     </TableCell>
                     <TableCell>
                       {user.id === currentUserId ? (
-                        <Badge variant={user.role === "admin" ? "default" : "secondary"}>{user.role ?? "user"}</Badge>
+                        <Badge variant={user.role === "admin" ? "default" : "secondary"}>
+                          {user.role === "admin" ? "Admin" : "Standard"}
+                        </Badge>
                       ) : (
                         <Select
                           value={user.role ?? "user"}
                           disabled={saving}
                           onValueChange={(value) => {
-                            if (value === "user" || value === "member" || value === "staff" || value === "admin") {
+                            if (value === "user" || value === "admin") {
                               setRole(user.id, value);
                             }
                           }}
@@ -213,13 +238,30 @@ export function AdminUsers({ currentUserId }: { currentUserId: string }) {
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="user">No role</SelectItem>
-                            <SelectItem value="member">Member</SelectItem>
-                            <SelectItem value="staff">Staff</SelectItem>
+                            <SelectItem value="user">Standard</SelectItem>
                             <SelectItem value="admin">Admin</SelectItem>
                           </SelectContent>
                         </Select>
                       )}
+                    </TableCell>
+                    <TableCell>
+                      <Select
+                        value={user.isMember ? "member" : "not-member"}
+                        disabled={saving}
+                        onValueChange={(value) => {
+                          if (value === "member" || value === "not-member") {
+                            setMembership(user.id, value === "member");
+                          }
+                        }}
+                      >
+                        <SelectTrigger aria-label={`Membership for ${user.name}`} className="w-36">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="not-member">Not a member</SelectItem>
+                          <SelectItem value="member">Member</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </TableCell>
                     <TableCell className="text-right">
                       {editing ? (
@@ -262,7 +304,7 @@ export function AdminUsers({ currentUserId }: { currentUserId: string }) {
               })}
               {users.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
+                  <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
                     {loading ? "Loading accounts…" : search ? "No accounts match your search." : "No accounts found."}
                   </TableCell>
                 </TableRow>

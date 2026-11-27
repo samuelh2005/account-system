@@ -11,7 +11,7 @@ export default async function AdminUsersPage() {
       <section className="space-y-2">
         <p className="text-sm font-medium text-muted-foreground">Administration</p>
         <h1 className="text-3xl font-semibold tracking-tight">Users</h1>
-        <p className="text-muted-foreground">Search accounts, update profile details, and manage access.</p>
+        <p className="text-muted-foreground">Search accounts, update profiles, and manage admin access and membership.</p>
       </section>
       <AdminUsers currentUserId={user.id} />
     </WorkspaceShell>

@@ -31,6 +31,14 @@ export const auth = betterAuth({
   },
 
   user: {
+    additionalFields: {
+      isMember: {
+        type: "boolean",
+        required: false,
+        defaultValue: false,
+        input: false,
+      },
+    },
     changeEmail: {
       enabled: true,
       sendChangeEmailConfirmation: async ({ user, url }) => {
@@ -64,7 +72,7 @@ export const auth = betterAuth({
     admin({
       ac,
       roles,
-      defaultRole: "user", // no Staff/Member until an admin assigns it
+      defaultRole: "user",
       adminRoles: ["admin"],
     }),
     twoFactor({ issuer: appName }),
@@ -93,7 +101,7 @@ export const auth = betterAuth({
   },
 
   hooks: {
-    // Whenever an admin changes a role, mirror it to Discord Linked Roles
+    // Keep Discord Linked Roles in sync when an admin changes a user's role.
     after: createAuthMiddleware(async (ctx) => {
       if (ctx.path === "/admin/set-role") {
         const userId = (ctx.body as { userId?: string } | undefined)?.userId;
