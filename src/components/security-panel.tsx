@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 const PROVIDERS = ["github", "discord"] as const;
+const PROVIDER_LABELS = { github: "GitHub", discord: "Discord" } as const;
 type LinkedAccount = {
   id: string;
   providerId: string;
@@ -195,7 +196,7 @@ export function SecurityPanel() {
                             ) : p.slice(0, 1).toUpperCase()}
                           </span>
                           <div className="min-w-0">
-                            <p className="font-medium capitalize">{p}</p>
+                            <p className="font-medium">{PROVIDER_LABELS[p]}</p>
                             <p className="truncate text-sm text-muted-foreground">
                               {account.username ?? (account.profileError ? "Profile unavailable" : "Connected account")}
                             </p>
@@ -203,7 +204,7 @@ export function SecurityPanel() {
                         </>
                       ) : (
                         <div>
-                          <p className="font-medium capitalize">{p}</p>
+                          <p className="font-medium">{PROVIDER_LABELS[p]}</p>
                           <p className="text-sm text-muted-foreground">Not connected</p>
                         </div>
                       )}
