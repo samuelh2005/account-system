@@ -21,16 +21,18 @@ export async function registerLinkedRoleMetadata() {
 }
 
 /** Pushes the user's current Staff/Member role to their Discord role connection. */
-export async function syncDiscordRoles(userId: string) {
+export type SyncResult = "synced" | "not_linked" | "failed";
+
+export async function syncDiscordRoles(userId: string): Promise<SyncResult> {
   try {
-    if (!APP_ID) return;
+    if (!APP_ID) return "failed";
     const { rows } = await pool.query(
       `select u.role, u.name from "user" u
          join account a on a."userId" = u.id and a."providerId" = 'discord'
         where u.id = $1`,
       [userId],
     );
-    if (!rows[0]) return; // no Discord account linked
+    if (!rows[0]) return "not_linked";
 
     const { auth } = await import("./auth"); // lazy: avoids circular import
     const { accessToken } = await auth.api.getAccessToken({
@@ -50,8 +52,13 @@ export async function syncDiscordRoles(userId: string) {
         },
       }),
     });
-    if (!res.ok) console.error("Discord role sync failed", res.status, await res.text());
+    if (!res.ok) {
+      console.error("Discord role sync failed", res.status, await res.text());
+      return "failed"; // e.g. token lacks role_connections.write -> re-link fixes it
+    }
+    return "synced";
   } catch (e) {
     console.error("Discord role sync error", e);
+    return "failed";
   }
 }

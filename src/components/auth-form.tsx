@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 
-export function AuthForm({ mode }: { mode: "login" | "register" }) {
+export function AuthForm({ mode, callbackURL = "/dashboard" }: { mode: "login" | "register"; callbackURL?: string }) {
   const [loading, setLoading] = useState(false);
   const isLogin = mode === "login";
 
@@ -20,8 +20,8 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     const password = String(f.get("password"));
     setLoading(true);
     const { error } = isLogin
-      ? await authClient.signIn.email({ email, password, callbackURL: "/dashboard" })
-      : await authClient.signUp.email({ email, password, name: String(f.get("name")), callbackURL: "/dashboard" });
+      ? await authClient.signIn.email({ email, password, callbackURL })
+      : await authClient.signUp.email({ email, password, name: String(f.get("name")), callbackURL });
     setLoading(false);
     if (error) return toast.error(error.message ?? "Something went wrong");
     // Success: callbackURL redirects to /dashboard, or the twoFactor client plugin
@@ -29,7 +29,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   }
 
   const social = (provider: "github" | "discord") =>
-    authClient.signIn.social({ provider, callbackURL: "/dashboard" });
+    authClient.signIn.social({ provider, callbackURL });
 
   return (
     <main className="grid min-h-screen place-items-center p-4">
@@ -68,9 +68,9 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         </CardContent>
         <CardFooter className="text-sm text-muted-foreground">
           {isLogin ? (
-            <>No account?&nbsp;<Link className="underline" href="/register">Register</Link></>
+            <>No account?&nbsp;<Link className="underline" href={`/register?callbackURL=${encodeURIComponent(callbackURL)}`}>Register</Link></>
           ) : (
-            <>Already registered?&nbsp;<Link className="underline" href="/login">Sign in</Link></>
+            <>Already registered?&nbsp;<Link className="underline" href={`/login?callbackURL=${encodeURIComponent(callbackURL)}`}>Sign in</Link></>
           )}
         </CardFooter>
       </Card>
