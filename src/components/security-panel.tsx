@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import { Info } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
@@ -19,14 +20,22 @@ export function SecurityPanel() {
   const [setup, setSetup] = useState<{ totpURI: string; backupCodes: string[] } | null>(null);
   const [code, setCode] = useState("");
   const [linked, setLinked] = useState<{ id: string; providerId: string }[]>([]);
+  const [accountsLoaded, setAccountsLoaded] = useState(false);
+  const hasCredential = linked.some((account) => account.providerId === "credential");
 
   const loadAccounts = useCallback(async () => {
-    const { data } = await authClient.listAccounts();
+    const { data, error } = await authClient.listAccounts();
+    if (error) {
+      toast.error(error.message ?? "Could not load connected accounts.");
+      return;
+    }
     setLinked((data ?? []).map((a) => ({ id: a.id, providerId: a.providerId })));
+    setAccountsLoaded(true);
   }, []);
   useEffect(() => { loadAccounts(); }, [loadAccounts]);
 
   async function startSetup() {
+    if (!hasCredential) return;
     const { data, error } = await authClient.twoFactor.enable({ password, method: "totp" });
     if (error || !data) return toast.error(error?.message ?? "Could not start setup");
     if (data.method === "otp") {
@@ -66,7 +75,7 @@ export function SecurityPanel() {
             Two-factor authentication
             <Badge variant={enabled ? "default" : "secondary"}>{enabled ? "On" : "Off"}</Badge>
           </CardTitle>
-          <CardDescription>Protects email and password sign-in with an authenticator app.</CardDescription>
+          <CardDescription>Protect your account with an authenticator app and recovery codes.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {setup ? (
@@ -82,12 +91,27 @@ export function SecurityPanel() {
                 <pre className="rounded bg-muted p-3 text-xs">{setup.backupCodes.join("\n")}</pre>
               </div>
             </>
+          ) : !accountsLoaded ? (
+            <p className="text-sm text-muted-foreground">Checking your sign-in methods…</p>
+          ) : !hasCredential ? (
+            <div className="flex gap-3 rounded-lg border bg-muted/40 p-4 text-sm">
+              <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              <p className="text-muted-foreground">
+                This account uses social sign-in and has no password. This service currently requires a password to set up or manage two-factor authentication, so that feature isn’t available for this account.
+              </p>
+            </div>
           ) : (
-            <div className="flex gap-2">
-              <Input type="password" placeholder="Current password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <Input
+                type="password"
+                placeholder="Current password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
               {enabled
-                ? <Button variant="destructive" onClick={disable}>Disable</Button>
-                : <Button onClick={startSetup}>Set up</Button>}
+                ? <Button variant="destructive" onClick={disable} disabled={!password}>Disable</Button>
+                : <Button onClick={startSetup} disabled={!password}>Set up</Button>}
             </div>
           )}
         </CardContent>

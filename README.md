@@ -3,6 +3,11 @@
 Email/password, TOTP MFA, GitHub + Discord, admin-assigned `staff` / `member` roles,
 and Discord Linked Roles sync.
 
+Signed-in users manage their profile at `/dashboard` and sign-in methods at
+`/dashboard/security`. Admins use `/admin` for account metrics and `/admin/users`
+to edit names, email addresses, and access levels. TOTP setup currently requires a
+password-backed account; social-only accounts cannot enable it with the current auth configuration.
+
 ## Local setup
 ```bash
 npm install

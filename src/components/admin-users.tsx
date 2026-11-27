@@ -1,96 +1,217 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Search, Users, UserRoundCheck, ShieldCheck, BriefcaseBusiness } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Pencil, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-type U = { id: string; name: string; email: string; role?: string | null };
+type User = { id: string; name: string; email: string; role?: string | null };
+type UserRole = "user" | "member" | "staff";
+const PAGE_SIZE = 20;
 
 export function AdminUsers({ currentUserId }: { currentUserId: string }) {
-  const [users, setUsers] = useState<U[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
   const [search, setSearch] = useState("");
+  const [searchField, setSearchField] = useState<"name" | "email">("name");
+  const [page, setPage] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState({ name: "", email: "" });
+  const [reloadKey, setReloadKey] = useState(0);
 
-  const load = useCallback(async () => {
-    const { data, error } = await authClient.admin.listUsers({ query: { limit: 100, sortBy: "createdAt", sortDirection: "desc" } });
-    if (error) return toast.error(error.message ?? "Could not load users");
-    setUsers(data?.users ?? []);
-  }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    async function loadUsers() {
+      setLoading(true);
+      const value = search.trim();
+      try {
+        const { data, error } = await authClient.admin.listUsers({
+          query: {
+            limit: PAGE_SIZE,
+            offset: page * PAGE_SIZE,
+            sortBy: "createdAt",
+            sortDirection: "desc",
+            ...(value ? {
+              searchValue: value,
+              searchField,
+              searchOperator: "contains",
+            } : {}),
+          },
+        });
+        if (!active) return;
+        if (error) {
+          toast.error(error.message ?? "Could not load users.");
+          return;
+        }
+        setUsers(data?.users ?? []);
+        setTotal(data?.total ?? 0);
+      } catch (error) {
+        if (active) toast.error(error instanceof Error ? error.message : "Could not load users.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadUsers();
+    return () => { active = false; };
+  }, [page, reloadKey, search, searchField]);
 
-  async function setRole(userId: string, role: "user" | "member" | "staff") {
-    const { error } = await authClient.admin.setRole({ userId, role });
-    if (error) return toast.error(error.message ?? "Could not change role");
-    toast.success("Role updated");
-    load();
+  async function setRole(userId: string, role: UserRole) {
+    setSavingId(userId);
+    try {
+      const { error } = await authClient.admin.setRole({ userId, role });
+      if (error) {
+        toast.error(error.message ?? "Could not change role.");
+        return;
+      }
+      toast.success("Access level updated.");
+      setReloadKey((key) => key + 1);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not change role.");
+    } finally {
+      setSavingId(null);
+    }
   }
 
-  const filteredUsers = users.filter((user) =>
-    `${user.name} ${user.email}`.toLowerCase().includes(search.trim().toLowerCase())
-  );
-  const roleCounts = {
-    admins: users.filter((user) => user.role === "admin").length,
-    members: users.filter((user) => user.role === "member").length,
-    staff: users.filter((user) => user.role === "staff").length,
-  };
+  async function saveUser(user: User) {
+    const name = draft.name.trim();
+    const email = draft.email.trim().toLowerCase();
+    if (!name || !email) {
+      toast.error("Name and email are required.");
+      return;
+    }
+
+    setSavingId(user.id);
+    try {
+      const emailChanged = email !== user.email.toLowerCase();
+      const { error } = await authClient.admin.updateUser({
+        userId: user.id,
+        data: {
+          name,
+          email,
+          ...(emailChanged ? { emailVerified: false } : {}),
+        },
+      });
+      if (error) {
+        toast.error(error.message ?? "Could not update account details.");
+        return;
+      }
+      toast.success(emailChanged
+        ? "Account updated. The new email address is marked unverified."
+        : "Account details updated.");
+      setEditingId(null);
+      setReloadKey((key) => key + 1);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update account details.");
+    } finally {
+      setSavingId(null);
+    }
+  }
+
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
-    <div className="space-y-6">
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard label="Accounts" value={users.length} icon={Users} />
-        <SummaryCard label="Admins" value={roleCounts.admins} icon={ShieldCheck} />
-        <SummaryCard label="Members" value={roleCounts.members} icon={UserRoundCheck} />
-        <SummaryCard label="Staff" value={roleCounts.staff} icon={BriefcaseBusiness} />
-      </section>
-
-      <Card>
-        <CardHeader className="gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1">
-            <CardTitle>User directory</CardTitle>
-            <CardDescription>Assign staff and member access to accounts.</CardDescription>
-          </div>
-          <Badge variant="secondary">{users.length} accounts</Badge>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="relative max-w-sm">
+    <Card>
+      <CardHeader className="gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1">
+          <CardTitle>User directory</CardTitle>
+          <CardDescription>Search accounts, update profile details, and assign access levels.</CardDescription>
+        </div>
+        <Badge variant="secondary">{total} accounts</Badge>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex max-w-xl flex-col gap-2 sm:flex-row">
+          <Select
+            value={searchField}
+            onValueChange={(value) => {
+              if (value === "name" || value === "email") {
+                setSearchField(value);
+                setPage(0);
+              }
+            }}
+          >
+            <SelectTrigger aria-label="Search field" className="w-full sm:w-36">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="name">Name</SelectItem>
+              <SelectItem value="email">Email</SelectItem>
+            </SelectContent>
+          </Select>
+          <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              aria-label="Search users"
-              placeholder="Search by name or email"
+              aria-label={`Search users by ${searchField}`}
+              placeholder={`Search by ${searchField}`}
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(0);
+              }}
               className="pl-9"
             />
           </div>
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Access level</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredUsers.map((user) => (
+        </div>
+
+        <div className="rounded-md border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Access level</TableHead>
+                <TableHead><span className="sr-only">Actions</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {users.map((user) => {
+                const editing = editingId === user.id;
+                const saving = savingId === user.id;
+                return (
                   <TableRow key={user.id}>
-                    <TableCell className="font-medium">{user.name}</TableCell>
-                    <TableCell className="text-muted-foreground">{user.email}</TableCell>
+                    <TableCell>
+                      {editing ? (
+                        <Input
+                          aria-label={`Name for ${user.email}`}
+                          value={draft.name}
+                          onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
+                          maxLength={100}
+                        />
+                      ) : <span className="font-medium">{user.name}</span>}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {editing ? (
+                        <Input
+                          aria-label={`Email for ${user.name}`}
+                          type="email"
+                          value={draft.email}
+                          onChange={(event) => setDraft((current) => ({ ...current, email: event.target.value }))}
+                        />
+                      ) : user.email}
+                    </TableCell>
                     <TableCell>
                       {user.role === "admin" || user.id === currentUserId ? (
                         <Badge variant={user.role === "admin" ? "default" : "secondary"}>{user.role ?? "user"}</Badge>
                       ) : (
-                        <Select value={user.role ?? "user"} onValueChange={(value) => {
-                          if (value === "user" || value === "member" || value === "staff") {
-                            setRole(user.id, value);
-                          }
-                        }}>
-                          <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+                        <Select
+                          value={user.role ?? "user"}
+                          disabled={saving}
+                          onValueChange={(value) => {
+                            if (value === "user" || value === "member" || value === "staff") {
+                              setRole(user.id, value);
+                            }
+                          }}
+                        >
+                          <SelectTrigger aria-label={`Access level for ${user.name}`} className="w-36">
+                            <SelectValue />
+                          </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="user">No role</SelectItem>
                             <SelectItem value="member">Member</SelectItem>
@@ -99,36 +220,80 @@ export function AdminUsers({ currentUserId }: { currentUserId: string }) {
                         </Select>
                       )}
                     </TableCell>
-                  </TableRow>
-                ))}
-                {filteredUsers.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={3} className="h-24 text-center text-muted-foreground">
-                      {users.length === 0 ? "No accounts found." : "No users match that search."}
+                    <TableCell className="text-right">
+                      {editing ? (
+                        <div className="flex justify-end gap-1">
+                          <Button
+                            size="icon-sm"
+                            aria-label="Save account details"
+                            disabled={saving}
+                            onClick={() => saveUser(user)}
+                          >
+                            <Check />
+                          </Button>
+                          <Button
+                            size="icon-sm"
+                            variant="ghost"
+                            aria-label="Cancel editing"
+                            disabled={saving}
+                            onClick={() => setEditingId(null)}
+                          >
+                            <X />
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={savingId !== null}
+                          onClick={() => {
+                            setEditingId(user.id);
+                            setDraft({ name: user.name, email: user.email });
+                          }}
+                        >
+                          <Pencil />
+                          Edit
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-          <p className="text-xs text-muted-foreground">Showing up to 100 most recently created accounts.</p>
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
-
-function SummaryCard({ label, value, icon: Icon }: { label: string; value: number; icon: typeof Users }) {
-  return (
-    <Card>
-      <CardContent className="flex items-center justify-between p-5">
-        <div className="space-y-1">
-          <p className="text-sm text-muted-foreground">{label}</p>
-          <p className="text-2xl font-semibold tracking-tight">{value}</p>
+                );
+              })}
+              {users.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
+                    {loading ? "Loading accounts…" : search ? "No accounts match your search." : "No accounts found."}
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
         </div>
-        <span className="grid size-10 place-items-center rounded-lg bg-muted text-muted-foreground">
-          <Icon className="size-5" />
-        </span>
+
+        <div className="flex flex-col gap-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <p>
+            {total === 0 ? "No accounts" : `Showing ${page * PAGE_SIZE + 1}–${Math.min((page + 1) * PAGE_SIZE, total)} of ${total}`}
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={loading || page === 0}
+              onClick={() => setPage((current) => Math.max(0, current - 1))}
+            >
+              Previous
+            </Button>
+            <span>Page {page + 1} of {pageCount}</span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={loading || page + 1 >= pageCount}
+              onClick={() => setPage((current) => current + 1)}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
       </CardContent>
     </Card>
   );
