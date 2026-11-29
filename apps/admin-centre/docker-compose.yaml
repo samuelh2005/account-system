@@ -1,0 +1,25 @@
+services:
+  admin-centre:
+    build:
+      context: ../..
+      dockerfile: apps/admin-centre/Dockerfile
+    restart: unless-stopped
+    expose:
+      - "3001"
+    environment:
+      - SERVICE_FQDN_ADMIN_CENTRE_3001
+      - PORT=3001
+      - ADMIN_CENTRE_URL=${ADMIN_CENTRE_URL:?set ADMIN_CENTRE_URL to the public admin-centre URL}
+      - BETTER_AUTH_URL=${BETTER_AUTH_URL:?set BETTER_AUTH_URL to the public account-service URL}
+      - ACCOUNT_SERVICE_URL=${ACCOUNT_SERVICE_URL:?set ACCOUNT_SERVICE_URL to an account-service URL reachable from this container}
+      - BETTER_AUTH_ISSUER=${BETTER_AUTH_ISSUER:?set BETTER_AUTH_ISSUER to the public issuer URL}
+      - BETTER_AUTH_RESOURCE=${BETTER_AUTH_RESOURCE:-${BETTER_AUTH_URL}}
+      - ADMIN_SESSION_SECRET=${ADMIN_SESSION_SECRET:?set ADMIN_SESSION_SECRET}
+      - ADMIN_OAUTH_CLIENT_ID=${ADMIN_OAUTH_CLIENT_ID:?set ADMIN_OAUTH_CLIENT_ID}
+      - ADMIN_OAUTH_CLIENT_SECRET=${ADMIN_OAUTH_CLIENT_SECRET:?set ADMIN_OAUTH_CLIENT_SECRET}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s

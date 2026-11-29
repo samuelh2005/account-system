@@ -1,0 +1,50 @@
+services:
+  account-service:
+    build:
+      context: ../..
+      dockerfile: apps/account-service/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "3000"
+    environment:
+      - SERVICE_FQDN_ACCOUNT_SERVICE_3000
+      - PORT=3000
+      - BETTER_AUTH_URL=${BETTER_AUTH_URL:?set BETTER_AUTH_URL to the public account-service URL}
+      - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
+      - BETTER_AUTH_RESOURCE=${BETTER_AUTH_RESOURCE:-${BETTER_AUTH_URL}}
+      - DATABASE_URL=postgres://app:${SERVICE_PASSWORD_POSTGRES:?set SERVICE_PASSWORD_POSTGRES}@db:5432/app
+      - NEXT_PUBLIC_APP_NAME=${NEXT_PUBLIC_APP_NAME:-My Service}
+      - ADMIN_CENTRE_URL=${ADMIN_CENTRE_URL:?set ADMIN_CENTRE_URL to the public admin-centre URL}
+      - ADMIN_EMAILS=${ADMIN_EMAILS:?set ADMIN_EMAILS}
+      - GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:-}
+      - GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET:-}
+      - DISCORD_CLIENT_ID=${DISCORD_CLIENT_ID:-}
+      - DISCORD_CLIENT_SECRET=${DISCORD_CLIENT_SECRET:-}
+      - DISCORD_BOT_TOKEN=${DISCORD_BOT_TOKEN:-}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/auth/ok"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=app
+      - POSTGRES_PASSWORD=${SERVICE_PASSWORD_POSTGRES:?set SERVICE_PASSWORD_POSTGRES}
+      - POSTGRES_DB=app
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
